@@ -9,7 +9,7 @@ import type { User } from '@/store/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card'
+import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import { Alert } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 
@@ -86,68 +86,90 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="text-center text-2xl">Welcome back</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-500 select-none">
-            <input
-              type="checkbox"
-              checked={isSuperAdmin}
-              onChange={e => handleSuperAdminToggle(e.target.checked)}
-              className="rounded"
-            />
-            Super Admin login (no tenant)
-          </label>
-          <div className="flex border-b border-gray-200">
-            {(['password', 'otp'] as Tab[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => { setTab(t); setError('') }}
-                className={`flex-1 py-2 text-sm font-medium border-b-2 transition-colors ${
-                  tab === t ? 'border-red-600 text-red-600' : 'border-transparent text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                {t === 'password' ? 'Password' : 'OTP (Passwordless)'}
-              </button>
-            ))}
-          </div>
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-12">
+      <div className="w-full max-w-md space-y-6">
+        {/* Wordmark */}
+        <div className="text-center">
+          <span className="text-3xl font-extrabold tracking-tight text-red-600">RentBnB</span>
+          <p className="mt-1 text-sm text-gray-500">Sign in to your account</p>
+        </div>
 
-          {error && <Alert variant="destructive">{error}</Alert>}
+        <Card className="rounded-xl border border-gray-200 shadow-sm">
+          <CardContent className="pt-6 space-y-5">
+            {/* Super-admin toggle */}
+            <label className="flex items-center gap-2 cursor-pointer select-none rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 transition-colors">
+              <input
+                type="checkbox"
+                checked={isSuperAdmin}
+                onChange={e => handleSuperAdminToggle(e.target.checked)}
+                className="rounded"
+              />
+              Super Admin login (no tenant)
+            </label>
 
-          {tab === 'password' && (
-            <form onSubmit={pwForm.handleSubmit(onPasswordSubmit)} className="space-y-3">
-              <div><Label>Email</Label><Input type="email" {...pwForm.register('email')} placeholder="you@example.com" /></div>
-              <div>
-                <div className="flex items-center justify-between"><Label>Password</Label><Link to="/forgot-password" className="text-xs text-red-600 hover:underline">Forgot?</Link></div>
-                <Input type="password" {...pwForm.register('password')} placeholder="••••••••" />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>{loading ? <Spinner className="mx-auto" /> : 'Login'}</Button>
-            </form>
-          )}
+            {/* Tab switcher */}
+            <div className="flex gap-2 rounded-lg bg-gray-100 p-1">
+              {(['password', 'otp'] as Tab[]).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => { setTab(t); setError('') }}
+                  className={`flex-1 rounded-md py-1.5 text-sm font-medium transition-all ${
+                    tab === t
+                      ? 'bg-white text-red-600 shadow-sm'
+                      : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  {t === 'password' ? 'Password' : 'OTP (Passwordless)'}
+                </button>
+              ))}
+            </div>
 
-          {tab === 'otp' && otpStep === 1 && (
-            <form onSubmit={onOtpEmailSubmit} className="space-y-3">
-              <div><Label>Email</Label><Input type="email" value={otpEmail} onChange={e => setOtpEmail(e.target.value)} placeholder="you@example.com" required /></div>
-              <Button type="submit" className="w-full" disabled={loading}>{loading ? <Spinner className="mx-auto" /> : 'Send OTP'}</Button>
-            </form>
-          )}
+            {error && <Alert variant="destructive">{error}</Alert>}
 
-          {tab === 'otp' && otpStep === 2 && (
-            <form onSubmit={otpForm.handleSubmit(onOtpVerify)} className="space-y-3">
-              <p className="text-sm text-gray-500">OTP sent to <strong>{otpEmail}</strong></p>
-              <div><Label>6-digit OTP</Label><Input {...otpForm.register('otp')} placeholder="123456" maxLength={6} /></div>
-              <Button type="submit" className="w-full" disabled={loading}>{loading ? <Spinner className="mx-auto" /> : 'Verify OTP'}</Button>
-              <button type="button" onClick={() => setOtpStep(1)} className="text-xs text-gray-500 hover:underline w-full text-center">Back</button>
-            </form>
-          )}
-        </CardContent>
-        <CardFooter className="justify-center text-sm text-gray-500">
-          No account?&nbsp;<Link to="/register" className="text-red-600 hover:underline">Sign up</Link>
-        </CardFooter>
-      </Card>
+            {tab === 'password' && (
+              <form onSubmit={pwForm.handleSubmit(onPasswordSubmit)} className="space-y-4">
+                <div className="space-y-1">
+                  <Label>Email</Label>
+                  <Input type="email" {...pwForm.register('email')} placeholder="you@example.com" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <Label>Password</Label>
+                    <Link to="/forgot-password" className="text-xs text-red-600 hover:underline">Forgot?</Link>
+                  </div>
+                  <Input type="password" {...pwForm.register('password')} placeholder="••••••••" />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>{loading ? <Spinner className="mx-auto" /> : 'Login'}</Button>
+              </form>
+            )}
+
+            {tab === 'otp' && otpStep === 1 && (
+              <form onSubmit={onOtpEmailSubmit} className="space-y-4">
+                <div className="space-y-1">
+                  <Label>Email</Label>
+                  <Input type="email" value={otpEmail} onChange={e => setOtpEmail(e.target.value)} placeholder="you@example.com" required />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>{loading ? <Spinner className="mx-auto" /> : 'Send OTP'}</Button>
+              </form>
+            )}
+
+            {tab === 'otp' && otpStep === 2 && (
+              <form onSubmit={otpForm.handleSubmit(onOtpVerify)} className="space-y-4">
+                <p className="text-sm text-gray-500">OTP sent to <strong>{otpEmail}</strong></p>
+                <div className="space-y-1">
+                  <Label>6-digit OTP</Label>
+                  <Input {...otpForm.register('otp')} placeholder="123456" maxLength={6} />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>{loading ? <Spinner className="mx-auto" /> : 'Verify OTP'}</Button>
+                <button type="button" onClick={() => setOtpStep(1)} className="text-xs text-gray-500 hover:underline w-full text-center">Back</button>
+              </form>
+            )}
+          </CardContent>
+          <CardFooter className="justify-center text-sm text-gray-500 pb-6">
+            No account?&nbsp;<Link to="/register" className="text-red-600 hover:underline font-medium">Sign up</Link>
+          </CardFooter>
+        </Card>
+      </div>
     </div>
   )
 }

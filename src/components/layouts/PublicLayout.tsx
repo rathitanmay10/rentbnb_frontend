@@ -17,7 +17,7 @@ export function PublicLayout() {
   }
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+      <header className="bg-white/80 backdrop-blur-sm border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
         <Link to="/" className="text-xl font-bold text-red-600">RentBnB</Link>
         <nav className="flex items-center gap-4">
           <Link to="/properties" className="text-sm text-gray-600 hover:text-gray-900">Browse</Link>

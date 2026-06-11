@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select } from '@/components/ui/select'
 import { Alert } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Trash2 } from 'lucide-react'
 
 const schema = z.object({
@@ -39,6 +40,8 @@ export default function PropertyFormPage() {
   const [error, setError] = useState('')
   const [amenityIds, setAmenityIds] = useState<string[]>([])
   const [uploadLoading, setUploadLoading] = useState(false)
+  const [confirmImageId, setConfirmImageId] = useState<string | null>(null)
+  const [deleteLoading, setDeleteLoading] = useState(false)
 
   const { data: existingProperty } = useQuery({
     queryKey: ['property', id],
@@ -124,90 +127,112 @@ export default function PropertyFormPage() {
 
   async function deleteImage(imageId: string) {
     if (!id) return
-    await apiClient.DELETE('/api/v1/properties/{property_id}/images/{image_id}', {
-      params: { path: { property_id: id, image_id: imageId } },
-    })
-    qc.invalidateQueries({ queryKey: ['property', id] })
+    setDeleteLoading(true)
+    try {
+      await apiClient.DELETE('/api/v1/properties/{property_id}/images/{image_id}', {
+        params: { path: { property_id: id, image_id: imageId } },
+      })
+      qc.invalidateQueries({ queryKey: ['property', id] })
+    } finally {
+      setDeleteLoading(false)
+      setConfirmImageId(null)
+    }
   }
 
   const amenities = (amenitiesData as { data?: { id: string; name: string }[] } | undefined)?.data ?? []
 
   return (
-    <div className="p-8 max-w-2xl">
-      <h1 className="text-2xl font-bold mb-6">{isEdit ? 'Edit Property' : 'New Property'}</h1>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        {error && <Alert variant="destructive">{error}</Alert>}
-        <div>
-          <Label>Name *</Label>
-          <Input {...register('name')} />
-          {errors.name && <p className="text-xs text-red-600 mt-1">{errors.name.message}</p>}
-        </div>
-        <div>
-          <Label>Description</Label>
-          <Textarea {...register('description')} rows={3} />
-        </div>
-        <div>
-          <Label>Address *</Label>
-          <Input {...register('address')} placeholder="123 Main St" />
-          {errors.address && <p className="text-xs text-red-600 mt-1">{errors.address.message}</p>}
-        </div>
-        <div className="grid grid-cols-3 gap-3">
+    <div className="p-8 max-w-2xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">{isEdit ? 'Edit Property' : 'New Property'}</h1>
+        <p className="text-sm text-gray-500 mt-1">{isEdit ? 'Update listing details, pricing, and images.' : 'Fill in the details below to create a new listing.'}</p>
+      </div>
+
+      {error && <Alert variant="destructive">{error}</Alert>}
+
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        {/* Basics */}
+        <section className="rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Basics</h2>
           <div>
-            <Label>City *</Label>
-            <Input {...register('city')} />
-            {errors.city && <p className="text-xs text-red-600 mt-1">{errors.city.message}</p>}
+            <Label>Name *</Label>
+            <Input {...register('name')} />
+            {errors.name && <p className="text-xs text-red-600 mt-1">{errors.name.message}</p>}
           </div>
           <div>
-            <Label>State *</Label>
-            <Input {...register('state')} />
-            {errors.state && <p className="text-xs text-red-600 mt-1">{errors.state.message}</p>}
+            <Label>Description</Label>
+            <Textarea {...register('description')} rows={3} />
           </div>
           <div>
-            <Label>Country *</Label>
-            <Input {...register('country')} />
+            <Label>Address *</Label>
+            <Input {...register('address')} placeholder="123 Main St" />
+            {errors.address && <p className="text-xs text-red-600 mt-1">{errors.address.message}</p>}
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Latitude</Label>
-            <Input type="number" step="any" {...register('latitude')} />
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <Label>City *</Label>
+              <Input {...register('city')} />
+              {errors.city && <p className="text-xs text-red-600 mt-1">{errors.city.message}</p>}
+            </div>
+            <div>
+              <Label>State *</Label>
+              <Input {...register('state')} />
+              {errors.state && <p className="text-xs text-red-600 mt-1">{errors.state.message}</p>}
+            </div>
+            <div>
+              <Label>Country *</Label>
+              <Input {...register('country')} />
+            </div>
           </div>
-          <div>
-            <Label>Longitude</Label>
-            <Input type="number" step="any" {...register('longitude')} />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Latitude</Label>
+              <Input type="number" step="any" {...register('latitude')} />
+            </div>
+            <div>
+              <Label>Longitude</Label>
+              <Input type="number" step="any" {...register('longitude')} />
+            </div>
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Category *</Label>
-            <Select {...register('category')}>
-              <option value="APARTMENT">Apartment</option>
-              <option value="VILLA">Villa</option>
-              <option value="HOTEL_ROOM">Hotel Room</option>
-              <option value="DORM">Dorm</option>
-            </Select>
+        </section>
+
+        {/* Pricing & capacity */}
+        <section className="rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Pricing &amp; Capacity</h2>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Category *</Label>
+              <Select {...register('category')}>
+                <option value="APARTMENT">Apartment</option>
+                <option value="VILLA">Villa</option>
+                <option value="HOTEL_ROOM">Hotel Room</option>
+                <option value="DORM">Dorm</option>
+              </Select>
+            </div>
+            <div>
+              <Label>Bedrooms *</Label>
+              <Input type="number" {...register('bedrooms')} />
+            </div>
           </div>
-          <div>
-            <Label>Bedrooms *</Label>
-            <Input type="number" {...register('bedrooms')} />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Price per night (₹) *</Label>
+              <Input type="number" step="0.01" {...register('price_per_night')} />
+              {errors.price_per_night && <p className="text-xs text-red-600 mt-1">{errors.price_per_night.message}</p>}
+            </div>
+            <div>
+              <Label>Max guests *</Label>
+              <Input type="number" {...register('max_guests')} />
+              {errors.max_guests && <p className="text-xs text-red-600 mt-1">{errors.max_guests.message}</p>}
+            </div>
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Price per night (₹) *</Label>
-            <Input type="number" step="0.01" {...register('price_per_night')} />
-            {errors.price_per_night && <p className="text-xs text-red-600 mt-1">{errors.price_per_night.message}</p>}
-          </div>
-          <div>
-            <Label>Max guests *</Label>
-            <Input type="number" {...register('max_guests')} />
-            {errors.max_guests && <p className="text-xs text-red-600 mt-1">{errors.max_guests.message}</p>}
-          </div>
-        </div>
+        </section>
+
+        {/* Amenities */}
         {amenities.length > 0 && (
-          <div>
-            <Label>Amenities</Label>
-            <div className="mt-2 flex flex-wrap gap-3">
+          <section className="rounded-xl border border-gray-200 shadow-sm p-6 space-y-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Amenities</h2>
+            <div className="flex flex-wrap gap-3">
               {amenities.map(a => (
                 <label key={a.id} className="flex items-center gap-2 cursor-pointer text-sm">
                   <input
@@ -223,8 +248,9 @@ export default function PropertyFormPage() {
                 </label>
               ))}
             </div>
-          </div>
+          </section>
         )}
+
         <div className="flex gap-3 pt-2">
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? <Spinner className="mx-auto" /> : isEdit ? 'Save changes' : 'Create property'}
@@ -233,28 +259,48 @@ export default function PropertyFormPage() {
         </div>
       </form>
 
+      {/* Images — edit mode only */}
       {isEdit && existingProperty && (
-        <div className="mt-8 border-t pt-6">
-          <h2 className="font-semibold mb-4">Images</h2>
-          <div className="flex flex-wrap gap-3 mb-4">
-            {existingProperty.images?.map(img => (
-              <div key={img.id} className="relative group">
-                <img src={`${apiBase()}${img.url}`} alt="" className="w-24 h-24 object-cover rounded" />
-                <button
-                  onClick={() => deleteImage(img.id)}
-                  className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
+        <section className="rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Images</h2>
+          {(existingProperty.images?.length ?? 0) > 0 ? (
+            <div className="flex flex-wrap gap-3">
+              {existingProperty.images?.map(img => (
+                <div key={img.id} className="relative group">
+                  <img
+                    src={`${apiBase()}${img.url}`}
+                    alt=""
+                    className="w-28 h-28 object-cover rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setConfirmImageId(img.id)}
+                    className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <Trash2 size={18} className="text-white" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-400">No images uploaded yet.</p>
+          )}
           <div className="flex items-center gap-3">
             <input type="file" accept="image/jpeg,image/png" onChange={uploadImage} className="text-sm" />
             {uploadLoading && <Spinner />}
           </div>
-        </div>
+        </section>
       )}
+
+      <ConfirmDialog
+        open={confirmImageId !== null}
+        title="Delete image"
+        description="This image will be permanently removed from the listing."
+        confirmLabel="Delete"
+        loading={deleteLoading}
+        onConfirm={() => { if (confirmImageId) deleteImage(confirmImageId) }}
+        onCancel={() => setConfirmImageId(null)}
+      />
     </div>
   )
 }

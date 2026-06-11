@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Modal } from '@/components/ui/modal'
 import { Send, Wifi, WifiOff, Star } from 'lucide-react'
@@ -65,6 +67,10 @@ export default function BookingDetailPage() {
   const [msg, setMsg] = useState('')
   const [allMessages, setAllMessages] = useState<ChatMessage[]>([])
   const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  // Cancel confirm dialog
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [confirmDeleteReview, setConfirmDeleteReview] = useState(false)
 
   // Review state
   const [reviewError, setReviewError] = useState('')
@@ -212,18 +218,72 @@ export default function BookingDetailPage() {
     setMsg('')
   }
 
-  if (isLoading) return <div className="flex justify-center py-20"><Spinner className="h-8 w-8" /></div>
+  if (isLoading) return (
+    <div className="p-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="space-y-6">
+        <div className="rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="h-4 w-32" />
+          <div className="grid grid-cols-2 gap-3">
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+          </div>
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-1/2" />
+        </div>
+        <div className="rounded-xl border border-gray-200 shadow-sm p-6 space-y-3">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-8 w-28" />
+        </div>
+      </div>
+      <div className="rounded-xl border border-gray-200 shadow-sm flex flex-col" style={{ minHeight: '500px' }}>
+        <div className="px-4 py-3 border-b border-gray-200">
+          <Skeleton className="h-5 w-28" />
+        </div>
+        <div className="flex-1 p-4 space-y-3">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className={`flex ${i % 2 === 0 ? 'justify-start' : 'justify-end'}`}>
+              <Skeleton className={`h-10 rounded-2xl ${i % 2 === 0 ? 'w-48' : 'w-36'}`} />
+            </div>
+          ))}
+        </div>
+        <div className="p-3 border-t border-gray-200 flex gap-2">
+          <Skeleton className="h-9 flex-1" />
+          <Skeleton className="h-9 w-9" />
+        </div>
+      </div>
+    </div>
+  )
   if (!booking) return <div className="text-center py-20 text-gray-500">Booking not found</div>
 
   const status = booking.status as BookingStatus
   const property = (booking as { property?: { title?: string; city?: string } }).property
 
   return (
-    <div className="p-8 grid grid-cols-1 lg:grid-cols-2 gap-6 h-full">
+    <div className="p-8 space-y-6">
+      {/* Page header */}
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Booking Details</h1>
+        <p className="text-sm text-gray-500 mt-1">View and manage this booking, chat with the other party, and leave a review.</p>
+      </div>
+
+      <ConfirmDialog
+        open={confirmCancel}
+        title="Cancel this booking?"
+        description="This action cannot be undone. A refund will be issued automatically if you are within the cancellation window."
+        confirmLabel="Yes, cancel"
+        cancelLabel="Keep booking"
+        loading={cancelMutation.isPending}
+        onConfirm={() => { cancelMutation.mutate(); setConfirmCancel(false) }}
+        onCancel={() => setConfirmCancel(false)}
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Left: Booking Info */}
-      <div className="space-y-4">
-        <Card>
-          <CardHeader><CardTitle>Booking Details</CardTitle></CardHeader>
+      <div className="space-y-6">
+        <Card className="rounded-xl border border-gray-200 shadow-sm">
+          <CardHeader><CardTitle>Summary</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {property && <div><p className="font-semibold text-lg">{property.name}</p><p className="text-sm text-gray-500">{property.city}</p></div>}
             <div className="grid grid-cols-2 gap-3 text-sm">
@@ -242,14 +302,14 @@ export default function BookingDetailPage() {
         </Card>
 
         {status === 'PENDING' && (
-          <Card>
+          <Card className="rounded-xl border border-gray-200 shadow-sm">
             <CardContent className="pt-4 space-y-3">
               <div className="flex items-center gap-2">
                 <Spinner className="h-4 w-4" />
                 <span className="text-sm font-medium">Awaiting payment confirmation...</span>
               </div>
               {paymentData && <Alert variant="success">Payment confirmed! ✓</Alert>}
-              <Button variant="destructive" size="sm" onClick={() => { if (confirm('Cancel this booking?')) cancelMutation.mutate() }} disabled={cancelMutation.isPending}>
+              <Button variant="destructive" size="sm" onClick={() => setConfirmCancel(true)} disabled={cancelMutation.isPending}>
                 Cancel booking
               </Button>
             </CardContent>
@@ -257,10 +317,10 @@ export default function BookingDetailPage() {
         )}
 
         {status === 'CONFIRMED' && (
-          <Card>
+          <Card className="rounded-xl border border-gray-200 shadow-sm">
             <CardContent className="pt-4 space-y-3">
               <p className="text-sm text-gray-500">Need to cancel? A refund is issued automatically if you cancel far enough before check-in.</p>
-              <Button variant="destructive" size="sm" onClick={() => { if (confirm('Cancel this booking?')) cancelMutation.mutate() }} disabled={cancelMutation.isPending}>
+              <Button variant="destructive" size="sm" onClick={() => setConfirmCancel(true)} disabled={cancelMutation.isPending}>
                 Cancel booking
               </Button>
             </CardContent>
@@ -269,7 +329,7 @@ export default function BookingDetailPage() {
 
         {/* Review Panel — guests only */}
         {isGuest && (
-          <Card>
+          <Card className="rounded-xl border border-gray-200 shadow-sm">
             <CardHeader><CardTitle>Your Review</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               {reviewError && <Alert variant="destructive">{reviewError}</Alert>}
@@ -288,13 +348,21 @@ export default function BookingDetailPage() {
                       size="sm"
                       variant="destructive"
                       disabled={deleteReviewMutation.isPending}
-                      onClick={() => {
-                        if (confirm('Delete your review?')) deleteReviewMutation.mutate(myReview.id)
-                      }}
+                      onClick={() => setConfirmDeleteReview(true)}
                     >
                       Delete
                     </Button>
                   </div>
+
+                  <ConfirmDialog
+                    open={confirmDeleteReview}
+                    title="Delete your review?"
+                    description="This will permanently remove your review for this stay."
+                    confirmLabel="Delete"
+                    loading={deleteReviewMutation.isPending}
+                    onConfirm={() => { deleteReviewMutation.mutate(myReview.id); setConfirmDeleteReview(false) }}
+                    onCancel={() => setConfirmDeleteReview(false)}
+                  />
 
                   {/* Edit Modal */}
                   <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Review">
@@ -358,7 +426,7 @@ export default function BookingDetailPage() {
       </div>
 
       {/* Right: Chat */}
-      <div className="flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden" style={{ minHeight: '500px' }}>
+      <div className="flex flex-col border border-gray-200 rounded-xl shadow-sm bg-white overflow-hidden" style={{ minHeight: '500px' }}>
         <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
           <h2 className="font-semibold">Booking Chat</h2>
           <div className="flex items-center gap-1 text-xs">
@@ -374,7 +442,7 @@ export default function BookingDetailPage() {
             const isMe = m.sender_id === user?.id
             return (
               <div key={m.id ?? i} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-xs rounded-lg px-3 py-2 text-sm ${isMe ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-900'}`}>
+                <div className={`max-w-xs px-3 py-2 text-sm ${isMe ? 'bg-red-600 text-white rounded-2xl rounded-br-sm' : 'bg-gray-100 text-gray-900 rounded-2xl rounded-bl-sm'}`}>
                   {!isMe && <p className="text-xs opacity-60 mb-1">{m.sender_id?.slice(0, 8) ?? 'System'}</p>}
                   <p>{m.content}</p>
                   <p className={`text-xs mt-1 ${isMe ? 'text-red-200' : 'text-gray-400'}`}>
@@ -399,6 +467,7 @@ export default function BookingDetailPage() {
           </Button>
         </div>
       </div>
+      </div>{/* end grid */}
     </div>
   )
 }

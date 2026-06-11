@@ -12,8 +12,10 @@ import { Label } from '@/components/ui/label'
 import { Modal } from '@/components/ui/modal'
 import { Alert } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
-import { Plus, ToggleRight, ToggleLeft } from 'lucide-react'
+import { Plus, ToggleRight, ToggleLeft, Users } from 'lucide-react'
 
 const ROLE_VARIANT: Record<string, 'default' | 'info' | 'warning' | 'success' | 'destructive'> = {
   GUEST: 'default', MANAGER: 'info', TENANT_ADMIN: 'warning', SUPER_ADMIN: 'success',
@@ -96,9 +98,12 @@ export default function SuperUsersPage() {
   const total = data?.total ?? 0
 
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">All Users</h1>
+    <div className="p-8 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">All Users</h1>
+          <p className="text-sm text-gray-500 mt-0.5">View and manage every user across the platform.</p>
+        </div>
         <div className="flex gap-3 items-center">
           <Select value={role} onChange={e => { setRole(e.target.value); setSkip(0) }} className="w-44">
             <option value="">All roles</option>
@@ -110,14 +115,64 @@ export default function SuperUsersPage() {
           <Button onClick={() => { setFormError(''); reset(); setShowModal(true) }}><Plus size={16} className="mr-2" />Create User</Button>
         </div>
       </div>
-      {isLoading ? <div className="flex justify-center py-10"><Spinner className="h-8 w-8" /></div> : (
+
+      {isLoading ? (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Email</TableHead>
+                <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Username</TableHead>
+                <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Role</TableHead>
+                <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Tenant</TableHead>
+                <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Status</TableHead>
+                <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <TableRow key={i}>
+                  <TableCell><Skeleton className="h-4 w-44" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-16 font-mono" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
+                  <TableCell><Skeleton className="h-8 w-8 rounded-lg" /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : users.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="No users found"
+          description={role ? 'Try clearing the role filter to see all users.' : 'Create the first user to get started.'}
+          action={
+            !role ? (
+              <Button onClick={() => { setFormError(''); reset(); setShowModal(true) }}>
+                <Plus size={16} className="mr-2" />Create User
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
         <>
-          <div className="bg-white rounded-lg border border-gray-200">
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <Table>
-              <TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Username</TableHead><TableHead>Role</TableHead><TableHead>Tenant</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Email</TableHead>
+                  <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Username</TableHead>
+                  <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Role</TableHead>
+                  <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Tenant</TableHead>
+                  <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Status</TableHead>
+                  <TableHead className="bg-gray-50 uppercase text-xs tracking-wide text-gray-500">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
               <TableBody>
                 {users.map(u => (
-                  <TableRow key={u.id}>
+                  <TableRow key={u.id} className="hover:bg-gray-50 transition-colors">
                     <TableCell>{u.email}</TableCell>
                     <TableCell>{u.username}</TableCell>
                     <TableCell><Badge variant={ROLE_VARIANT[u.role] ?? 'default'}>{u.role}</Badge></TableCell>
@@ -140,12 +195,11 @@ export default function SuperUsersPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {users.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-gray-400 py-8">No users</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
           {total > PAGE_SIZE && (
-            <div className="flex items-center justify-center gap-4 mt-4">
+            <div className="flex items-center justify-center gap-4">
               <Button variant="outline" size="sm" disabled={skip === 0} onClick={() => setSkip(Math.max(0, skip - PAGE_SIZE))}>Previous</Button>
               <span className="text-sm text-gray-500">{Math.floor(skip / PAGE_SIZE) + 1} / {Math.ceil(total / PAGE_SIZE)}</span>
               <Button variant="outline" size="sm" disabled={skip + PAGE_SIZE >= total} onClick={() => setSkip(skip + PAGE_SIZE)}>Next</Button>
@@ -155,18 +209,36 @@ export default function SuperUsersPage() {
       )}
 
       <Modal open={showModal} onClose={() => setShowModal(false)} title="Create User">
-        <form onSubmit={handleSubmit(d => createMutation.mutate(d))} className="space-y-3">
+        <form onSubmit={handleSubmit(d => createMutation.mutate(d))} className="space-y-4 pt-1">
           {formError && <Alert variant="destructive">{formError}</Alert>}
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label>First name</Label><Input {...register('first_name')} /></div>
-            <div><Label>Last name</Label><Input {...register('last_name')} /></div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>First name</Label>
+              <Input {...register('first_name')} className="mt-1" />
+            </div>
+            <div>
+              <Label>Last name</Label>
+              <Input {...register('last_name')} className="mt-1" />
+            </div>
           </div>
-          <div><Label>Email *</Label><Input type="email" {...register('email')} />{errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}</div>
-          <div><Label>Username *</Label><Input {...register('username')} />{errors.username && <p className="text-xs text-red-600">{errors.username.message}</p>}</div>
-          <div><Label>Password *</Label><Input type="password" {...register('password')} />{errors.password && <p className="text-xs text-red-600">{errors.password.message}</p>}</div>
+          <div>
+            <Label>Email *</Label>
+            <Input type="email" {...register('email')} className="mt-1" />
+            {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email.message}</p>}
+          </div>
+          <div>
+            <Label>Username *</Label>
+            <Input {...register('username')} className="mt-1" />
+            {errors.username && <p className="text-xs text-red-600 mt-1">{errors.username.message}</p>}
+          </div>
+          <div>
+            <Label>Password *</Label>
+            <Input type="password" {...register('password')} className="mt-1" />
+            {errors.password && <p className="text-xs text-red-600 mt-1">{errors.password.message}</p>}
+          </div>
           <div>
             <Label>Role</Label>
-            <Select {...register('role')}>
+            <Select {...register('role')} className="mt-1">
               <option value="GUEST">Guest</option>
               <option value="MANAGER">Manager</option>
               <option value="TENANT_ADMIN">Tenant Admin</option>
@@ -174,13 +246,13 @@ export default function SuperUsersPage() {
           </div>
           <div>
             <Label>Tenant *</Label>
-            <Select {...register('tenant_id')}>
+            <Select {...register('tenant_id')} className="mt-1">
               <option value="">— select tenant —</option>
               {tenants.map(t => (
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
             </Select>
-            {errors.tenant_id && <p className="text-xs text-red-600">{errors.tenant_id.message}</p>}
+            {errors.tenant_id && <p className="text-xs text-red-600 mt-1">{errors.tenant_id.message}</p>}
           </div>
           <Button type="submit" className="w-full" disabled={isSubmitting || createMutation.isPending}>
             {(isSubmitting || createMutation.isPending) ? <Spinner className="mx-auto" /> : 'Create User'}

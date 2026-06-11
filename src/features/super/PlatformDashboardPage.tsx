@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import { formatCurrency } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
-import { Spinner } from '@/components/ui/spinner'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Building2, BookOpen, DollarSign } from 'lucide-react'
 
 export default function PlatformDashboardPage() {
@@ -15,30 +15,44 @@ export default function PlatformDashboardPage() {
   })
 
   const stats = [
-    { label: 'Total Tenants', value: String(data?.total_tenants ?? '—'), icon: <Building2 className="text-blue-500" /> },
-    { label: 'Total Revenue', value: data?.total_revenue ? formatCurrency(parseFloat(String(data.total_revenue))) : '—', icon: <DollarSign className="text-yellow-500" /> },
-    { label: 'Bookings', value: String(data?.bookings_in_range ?? '—'), icon: <BookOpen className="text-purple-500" /> },
+    { label: 'Total Tenants', value: String(data?.total_tenants ?? '—'), icon: <Building2 className="h-5 w-5 text-blue-600" />, bgColor: 'bg-blue-50' },
+    { label: 'Total Revenue', value: data?.total_revenue ? formatCurrency(parseFloat(String(data.total_revenue))) : '—', icon: <DollarSign className="h-5 w-5 text-yellow-600" />, bgColor: 'bg-yellow-50' },
+    { label: 'Bookings', value: String(data?.bookings_in_range ?? '—'), icon: <BookOpen className="h-5 w-5 text-purple-600" />, bgColor: 'bg-purple-50' },
   ]
-
-  if (isLoading) return <div className="flex justify-center py-20"><Spinner className="h-8 w-8" /></div>
 
   return (
     <div className="p-8">
-      <h1 className="text-2xl font-bold mb-6">Platform Overview</h1>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-        {stats.map(s => (
-          <Card key={s.label}>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-500">{s.label}</p>
-                  <p className="text-2xl font-bold mt-1">{s.value}</p>
+      <div className="mb-8">
+        <h1 className="text-2xl font-bold tracking-tight">Platform Overview</h1>
+        <p className="text-sm text-gray-500 mt-1">System-wide performance metrics</p>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {isLoading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <Card key={i} className="rounded-xl border border-gray-200 shadow-sm">
+              <CardContent className="p-6">
+                <div className="space-y-3">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-8 w-16" />
                 </div>
-                <div className="h-10 w-10 rounded-full bg-gray-50 flex items-center justify-center">{s.icon}</div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          ))
+        ) : (
+          stats.map(s => (
+            <Card key={s.label} className="rounded-xl border border-gray-200 shadow-sm hover:shadow-md hover:border-gray-300 transition-all">
+              <CardContent className="p-6">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-gray-500">{s.label}</p>
+                    <p className="text-3xl font-bold mt-2">{s.value}</p>
+                  </div>
+                  <div className={`${s.bgColor} rounded-lg p-2 flex items-center justify-center`}>{s.icon}</div>
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        )}
       </div>
     </div>
   )

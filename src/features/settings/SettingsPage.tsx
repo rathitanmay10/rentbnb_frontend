@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Alert } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 // --- Schemas ---
 
@@ -51,6 +52,7 @@ export default function SettingsPage() {
 
   const [deleteError, setDeleteError] = useState('')
   const [deleteLoading, setDeleteLoading] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
 
   // --- Profile form ---
   const profileForm = useForm<ProfileForm>({
@@ -88,7 +90,6 @@ export default function SettingsPage() {
 
   // --- Delete account ---
   async function onDeleteAccount() {
-    if (!confirm('Are you sure you want to delete your account? This cannot be undone.')) return
     setDeleteError(''); setDeleteLoading(true)
     try {
       const res = await apiClient.DELETE('/api/v1/users/me')
@@ -99,13 +100,28 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="p-8 max-w-2xl">
-      <h1 className="text-2xl font-bold mb-6">Settings</h1>
+    <div className="p-8 max-w-2xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+        <p className="text-sm text-gray-500 mt-1">Manage your profile, password, and account preferences.</p>
+      </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="Delete your account?"
+        description="This will permanently delete your account and all associated data. This action cannot be undone."
+        confirmLabel="Yes, delete my account"
+        cancelLabel="Cancel"
+        loading={deleteLoading}
+        onConfirm={() => { setConfirmDeleteOpen(false); onDeleteAccount() }}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
 
       {/* Profile Section */}
-      <Card className="mb-6">
+      <Card className="rounded-xl border border-gray-200 shadow-sm">
         <CardHeader>
           <CardTitle>Profile</CardTitle>
+          <p className="text-sm text-gray-500">Update your display name.</p>
         </CardHeader>
         <CardContent>
           {profileError && <Alert variant="destructive" className="mb-3">{profileError}</Alert>}
@@ -133,9 +149,10 @@ export default function SettingsPage() {
       </Card>
 
       {/* Change Password Section */}
-      <Card className="mb-6">
+      <Card className="rounded-xl border border-gray-200 shadow-sm">
         <CardHeader>
           <CardTitle>Change Password</CardTitle>
+          <p className="text-sm text-gray-500">Choose a strong password. You'll be signed out after changing it.</p>
         </CardHeader>
         <CardContent>
           {pwError && <Alert variant="destructive" className="mb-3">{pwError}</Alert>}
@@ -170,16 +187,17 @@ export default function SettingsPage() {
       </Card>
 
       {/* Danger Zone Section */}
-      <Card className="border-red-200">
+      <Card className="rounded-xl border border-red-200 shadow-sm">
         <CardHeader>
           <CardTitle className="text-red-600">Danger Zone</CardTitle>
+          <p className="text-sm text-red-500">Irreversible actions — proceed with caution.</p>
         </CardHeader>
         <CardContent>
           {deleteError && <Alert variant="destructive" className="mb-3">{deleteError}</Alert>}
           <p className="text-sm text-gray-600 mb-4">
             Permanently delete your account and all associated data. This action cannot be undone.
           </p>
-          <Button variant="destructive" onClick={onDeleteAccount} disabled={deleteLoading}>
+          <Button variant="destructive" onClick={() => setConfirmDeleteOpen(true)} disabled={deleteLoading}>
             {deleteLoading ? <Spinner className="mx-auto" /> : 'Delete Account'}
           </Button>
         </CardContent>
