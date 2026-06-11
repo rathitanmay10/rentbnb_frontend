@@ -10,7 +10,10 @@ const authMiddleware: Middleware = {
     const { access, tenantId } = useAuthStore.getState()
     if (access) {
       request.headers.set('Authorization', `Bearer ${access}`)
-    } else if (tenantId) {
+    }
+    // Always send tenant-id when known (public endpoints like GET /properties/ scope by it,
+    // not by JWT). Empty for SUPER_ADMIN, so the header is correctly omitted for them.
+    if (tenantId) {
       request.headers.set('tenant-id', tenantId)
     }
     return request

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
   Home, Building2, Calendar, LayoutDashboard,
-  Users, LogOut, ShieldCheck, BookOpen, Star,
+  Users, LogOut, ShieldCheck, BookOpen, Star, Settings,
 } from 'lucide-react'
 
 export function AppLayout() {
@@ -49,11 +49,13 @@ export function AppLayout() {
           )}
           {isSuperAdmin && (
             <>
+              <NavItem to="/super/dashboard" icon={<LayoutDashboard size={16} />} label="Platform" active={location.pathname === '/super/dashboard'} />
               <NavItem to="/super/tenants" icon={<ShieldCheck size={16} />} label="Tenants" active={location.pathname === '/super/tenants'} />
               <NavItem to="/super/users" icon={<Users size={16} />} label="All Users" active={location.pathname === '/super/users'} />
               <NavItem to="/super/amenities" icon={<Star size={16} />} label="Amenities" active={location.pathname === '/super/amenities'} />
             </>
           )}
+          <NavItem to="/settings" icon={<Settings size={16} />} label="Settings" active={location.pathname === '/settings'} />
         </nav>
         <div className="p-4 border-t border-gray-200">
           <p className="text-xs text-gray-500 mb-1 truncate">{user?.email}</p>

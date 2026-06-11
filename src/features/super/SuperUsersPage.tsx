@@ -13,7 +13,7 @@ import { Modal } from '@/components/ui/modal'
 import { Alert } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
-import { Plus } from 'lucide-react'
+import { Plus, ToggleRight, ToggleLeft } from 'lucide-react'
 
 const ROLE_VARIANT: Record<string, 'default' | 'info' | 'warning' | 'success' | 'destructive'> = {
   GUEST: 'default', MANAGER: 'info', TENANT_ADMIN: 'warning', SUPER_ADMIN: 'success',
@@ -80,6 +80,18 @@ export default function SuperUsersPage() {
     onError: (e: Error) => setFormError(e.message),
   })
 
+  const toggleMutation = useMutation({
+    mutationFn: async (id: string, next: boolean) => {
+      const res = await apiClient.PATCH('/api/v1/users/{user_id}', { params: { path: { user_id: id } }, body: { is_active: next } })
+      if (res.error) throw new Error((res.error as { error?: string }).error ?? 'Failed')
+      return res.data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['super-users'] })
+    },
+    onError: (e: Error) => console.error('Toggle error:', e.message),
+  })
+
   const users = data?.data ?? []
   const total = data?.total ?? 0
 
@@ -102,7 +114,7 @@ export default function SuperUsersPage() {
         <>
           <div className="bg-white rounded-lg border border-gray-200">
             <Table>
-              <TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Username</TableHead><TableHead>Role</TableHead><TableHead>Tenant</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Username</TableHead><TableHead>Role</TableHead><TableHead>Tenant</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
               <TableBody>
                 {users.map(u => (
                   <TableRow key={u.id}>
@@ -111,9 +123,24 @@ export default function SuperUsersPage() {
                     <TableCell><Badge variant={ROLE_VARIANT[u.role] ?? 'default'}>{u.role}</Badge></TableCell>
                     <TableCell className="text-gray-400 font-mono text-xs">{u.tenant_id ? u.tenant_id.slice(0, 8) + '…' : '—'}</TableCell>
                     <TableCell><Badge variant={u.is_active ? 'success' : 'destructive'}>{u.is_active ? 'Active' : 'Inactive'}</Badge></TableCell>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title={u.is_active ? 'Deactivate' : 'Activate'}
+                        onClick={() => toggleMutation.mutate(u.id, !u.is_active)}
+                        disabled={toggleMutation.isPending}
+                      >
+                        {u.is_active ? (
+                          <ToggleRight className="text-green-500" size={20} />
+                        ) : (
+                          <ToggleLeft className="text-gray-400" size={20} />
+                        )}
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
-                {users.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-gray-400 py-8">No users</TableCell></TableRow>}
+                {users.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-gray-400 py-8">No users</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>

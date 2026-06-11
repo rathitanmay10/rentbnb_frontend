@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Calendar, MapPin } from 'lucide-react'
 
@@ -15,6 +16,7 @@ const TABS = ['ALL', 'PENDING', 'CONFIRMED', 'CANCELLED', 'FAILED'] as const
 
 export default function MyBookingsPage() {
   const [activeTab, setActiveTab] = useState<typeof TABS[number]>('ALL')
+  const qc = useQueryClient()
 
   const { data, isLoading } = useQuery({
     queryKey: ['my-bookings', activeTab],
@@ -24,6 +26,11 @@ export default function MyBookingsPage() {
       })
       return res.data
     },
+  })
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => apiClient.POST('/api/v1/bookings/{booking_id}/cancel', { params: { path: { booking_id: id } } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['my-bookings'] }),
   })
 
   const bookings = data?.data ?? []
@@ -67,6 +74,18 @@ export default function MyBookingsPage() {
                   <p className="text-sm font-medium mt-1">{formatCurrency(b.total_amount)}</p>
                 </div>
               </div>
+              {(b.status === 'PENDING' || b.status === 'CONFIRMED') && (
+                <div className="flex justify-end mt-3">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={cancelMutation.isPending}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (confirm('Cancel this booking?')) cancelMutation.mutate(b.id) }}
+                  >
+                    Cancel booking
+                  </Button>
+                </div>
+              )}
             </div>
           </Link>
         ))}

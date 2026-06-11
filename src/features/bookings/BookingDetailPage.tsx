@@ -8,23 +8,71 @@ import { formatCurrency, formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Alert } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Send, Wifi, WifiOff } from 'lucide-react'
+import { Modal } from '@/components/ui/modal'
+import { Send, Wifi, WifiOff, Star } from 'lucide-react'
 
 type BookingStatus = 'PENDING' | 'CONFIRMED' | 'FAILED' | 'CANCELLED'
 const STATUS_VARIANT: Record<BookingStatus, 'warning' | 'success' | 'destructive' | 'default'> = {
   PENDING: 'warning', CONFIRMED: 'success', FAILED: 'destructive', CANCELLED: 'default',
 }
 
+type PropertyReview = {
+  id: string
+  rating: number
+  comment?: string | null
+  guest_id: string
+  booking_id: string
+  created_at: string
+  updated_at: string
+}
+
+function StarRating({ value, onChange, readonly }: { value: number; onChange?: (v: number) => void; readonly?: boolean }) {
+  const [hovered, setHovered] = useState(0)
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map(n => (
+        <button
+          key={n}
+          type="button"
+          disabled={readonly}
+          onClick={() => onChange?.(n)}
+          onMouseEnter={() => !readonly && setHovered(n)}
+          onMouseLeave={() => !readonly && setHovered(0)}
+          className={readonly ? 'cursor-default' : 'cursor-pointer focus:outline-none'}
+        >
+          <Star
+            size={20}
+            className={
+              n <= (hovered || value)
+                ? 'fill-yellow-400 text-yellow-400'
+                : 'fill-transparent text-gray-300'
+            }
+          />
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export default function BookingDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const { user } = useAuth()
+  const { user, isGuest } = useAuth()
   const qc = useQueryClient()
   const [msg, setMsg] = useState('')
   const [allMessages, setAllMessages] = useState<ChatMessage[]>([])
   const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  // Review state
+  const [reviewError, setReviewError] = useState('')
+  const [writeRating, setWriteRating] = useState(5)
+  const [writeComment, setWriteComment] = useState('')
+  const [editOpen, setEditOpen] = useState(false)
+  const [editRating, setEditRating] = useState(5)
+  const [editComment, setEditComment] = useState('')
 
   const { data: booking, isLoading } = useQuery({
     queryKey: ['booking', id],
@@ -33,6 +81,9 @@ export default function BookingDetailPage() {
       return res.data
     },
     enabled: !!id,
+    // While the booking is PENDING, poll so the status flips to CONFIRMED/FAILED once the
+    // backend reconciliation task verifies the Razorpay payment.
+    refetchInterval: (query) => (query.state.data?.status === 'PENDING' ? 3000 : false),
   })
 
   const { data: paymentData } = useQuery({
@@ -63,7 +114,8 @@ export default function BookingDetailPage() {
   useEffect(() => {
     if (historyData) {
       const raw = ((historyData as { data?: unknown[] }).data ?? []) as ChatMessage[]
-      setAllMessages(raw)
+      // API returns messages latest-first; chat renders oldest→newest (scrolls to bottom).
+      setAllMessages([...raw].reverse())
     }
   }, [historyData])
 
@@ -92,6 +144,68 @@ export default function BookingDetailPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['booking', id] }),
   })
 
+  // Review queries & mutations
+  const propertyId = (booking as { property_id?: string } | undefined)?.property_id ?? ''
+
+  const { data: reviewsData } = useQuery({
+    queryKey: ['booking-review', id],
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/properties/{property_id}/reviews', {
+        params: { path: { property_id: propertyId }, query: { skip: 0, limit: 50 } },
+      })
+      return res.data
+    },
+    enabled: !!booking && !!propertyId && isGuest,
+  })
+
+  const reviews = ((reviewsData as { data?: PropertyReview[] } | undefined)?.data ?? []) as PropertyReview[]
+  const myReview = reviews.find(r => r.booking_id === booking?.id)
+
+  const createReviewMutation = useMutation({
+    mutationFn: async ({ rating, comment }: { rating: number; comment?: string }) => {
+      const res = await apiClient.POST('/api/v1/bookings/{booking_id}/reviews', {
+        params: { path: { booking_id: id! } },
+        body: { rating, comment },
+      })
+      if (res.error) { setReviewError((res.error as { error: string }).error); return }
+      setReviewError('')
+      setWriteRating(5)
+      setWriteComment('')
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['booking-review', id] }),
+  })
+
+  const editReviewMutation = useMutation({
+    mutationFn: async ({ reviewId, rating, comment }: { reviewId: string; rating: number; comment?: string }) => {
+      const res = await apiClient.PATCH('/api/v1/reviews/{review_id}', {
+        params: { path: { review_id: reviewId } },
+        body: { rating, comment },
+      })
+      if (res.error) { setReviewError((res.error as { error: string }).error); return }
+      setReviewError('')
+      setEditOpen(false)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['booking-review', id] }),
+  })
+
+  const deleteReviewMutation = useMutation({
+    mutationFn: async (reviewId: string) => {
+      const res = await apiClient.DELETE('/api/v1/reviews/{review_id}', {
+        params: { path: { review_id: reviewId } },
+      })
+      if (res.error) { setReviewError((res.error as { error: string }).error) }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['booking-review', id] }),
+  })
+
+  function openEdit() {
+    if (!myReview) return
+    setEditRating(myReview.rating)
+    setEditComment(myReview.comment ?? '')
+    setReviewError('')
+    setEditOpen(true)
+  }
+
   function sendMessage() {
     if (!msg.trim()) return
     send(msg.trim())
@@ -111,7 +225,7 @@ export default function BookingDetailPage() {
         <Card>
           <CardHeader><CardTitle>Booking Details</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {property && <div><p className="font-semibold text-lg">{property.title}</p><p className="text-sm text-gray-500">{property.city}</p></div>}
+            {property && <div><p className="font-semibold text-lg">{property.name}</p><p className="text-sm text-gray-500">{property.city}</p></div>}
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div><p className="text-gray-500">Check-in</p><p className="font-medium">{formatDate(booking.check_in)}</p></div>
               <div><p className="text-gray-500">Check-out</p><p className="font-medium">{formatDate(booking.check_out)}</p></div>
@@ -138,6 +252,106 @@ export default function BookingDetailPage() {
               <Button variant="destructive" size="sm" onClick={() => { if (confirm('Cancel this booking?')) cancelMutation.mutate() }} disabled={cancelMutation.isPending}>
                 Cancel booking
               </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {status === 'CONFIRMED' && (
+          <Card>
+            <CardContent className="pt-4 space-y-3">
+              <p className="text-sm text-gray-500">Need to cancel? A refund is issued automatically if you cancel far enough before check-in.</p>
+              <Button variant="destructive" size="sm" onClick={() => { if (confirm('Cancel this booking?')) cancelMutation.mutate() }} disabled={cancelMutation.isPending}>
+                Cancel booking
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Review Panel — guests only */}
+        {isGuest && (
+          <Card>
+            <CardHeader><CardTitle>Your Review</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              {reviewError && <Alert variant="destructive">{reviewError}</Alert>}
+
+              {myReview ? (
+                /* Existing review — display + edit/delete */
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <StarRating value={myReview.rating} readonly />
+                    <span className="text-sm text-gray-500">{formatDate(myReview.created_at)}</span>
+                  </div>
+                  {myReview.comment && <p className="text-sm text-gray-700">{myReview.comment}</p>}
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={openEdit}>Edit</Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={deleteReviewMutation.isPending}
+                      onClick={() => {
+                        if (confirm('Delete your review?')) deleteReviewMutation.mutate(myReview.id)
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+
+                  {/* Edit Modal */}
+                  <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Review">
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-sm font-medium mb-1">Rating</p>
+                        <StarRating value={editRating} onChange={setEditRating} />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium mb-1">Comment</p>
+                        <Textarea
+                          value={editComment}
+                          onChange={e => setEditComment(e.target.value)}
+                          placeholder="Share your experience..."
+                          rows={4}
+                        />
+                      </div>
+                      {reviewError && <Alert variant="destructive">{reviewError}</Alert>}
+                      <div className="flex justify-end gap-2">
+                        <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
+                        <Button
+                          disabled={editReviewMutation.isPending}
+                          onClick={() => editReviewMutation.mutate({ reviewId: myReview.id, rating: editRating, comment: editComment || undefined })}
+                        >
+                          {editReviewMutation.isPending ? <Spinner className="h-4 w-4" /> : 'Save'}
+                        </Button>
+                      </div>
+                    </div>
+                  </Modal>
+                </div>
+              ) : status === 'CONFIRMED' ? (
+                /* No review yet, booking confirmed — show write form */
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-sm font-medium mb-1">Rating</p>
+                    <StarRating value={writeRating} onChange={setWriteRating} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium mb-1">Comment <span className="text-gray-400 font-normal">(optional)</span></p>
+                    <Textarea
+                      value={writeComment}
+                      onChange={e => setWriteComment(e.target.value)}
+                      placeholder="Share your experience..."
+                      rows={4}
+                    />
+                  </div>
+                  <Button
+                    disabled={createReviewMutation.isPending}
+                    onClick={() => createReviewMutation.mutate({ rating: writeRating, comment: writeComment || undefined })}
+                  >
+                    {createReviewMutation.isPending ? <Spinner className="h-4 w-4" /> : 'Submit Review'}
+                  </Button>
+                </div>
+              ) : (
+                /* Not confirmed, no review */
+                <p className="text-sm text-gray-400">You can review this stay once it&apos;s confirmed/completed.</p>
+              )}
             </CardContent>
           </Card>
         )}

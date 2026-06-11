@@ -40,10 +40,11 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'rentbnb-auth',
+      // tenantId intentionally NOT persisted — always re-init from VITE_TENANT_ID on load,
+      // so a super-admin login (which clears it) never leaks into the next session.
       partialize: (s) => ({
         access: s.access,
         refresh: s.refresh,
-        tenantId: s.tenantId,
         user: s.user,
       }),
     }

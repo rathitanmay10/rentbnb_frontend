@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import { formatCurrency, formatDate } from '@/lib/utils'
@@ -7,6 +8,7 @@ import { Select } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
+import { MessageSquare } from 'lucide-react'
 
 type BookingStatus = 'PENDING' | 'CONFIRMED' | 'FAILED' | 'CANCELLED'
 const STATUS_VARIANT: Record<BookingStatus, 'warning' | 'success' | 'destructive' | 'default'> = {
@@ -16,6 +18,7 @@ const STATUS_VARIANT: Record<BookingStatus, 'warning' | 'success' | 'destructive
 export default function AdminBookingsPage() {
   const [status, setStatus] = useState<string>('')
   const qc = useQueryClient()
+  const navigate = useNavigate()
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-bookings', status],
@@ -68,9 +71,12 @@ export default function AdminBookingsPage() {
                   <TableCell><Badge variant={STATUS_VARIANT[b.status as BookingStatus]}>{b.status}</Badge></TableCell>
                   <TableCell>{formatCurrency(b.total_amount)}</TableCell>
                   <TableCell>
-                    {b.status === 'PENDING' && (
-                      <Button variant="destructive" size="sm" onClick={() => { if (confirm('Cancel booking?')) cancelMutation.mutate(b.id) }}>Cancel</Button>
-                    )}
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" onClick={() => navigate(`/bookings/${b.id}`)}><MessageSquare size={14} className="mr-1" />View / Chat</Button>
+                      {(b.status === 'PENDING' || b.status === 'CONFIRMED') && (
+                        <Button variant="destructive" size="sm" onClick={() => { if (confirm('Cancel booking?')) cancelMutation.mutate(b.id) }}>Cancel</Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

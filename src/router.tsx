@@ -25,6 +25,8 @@ const AdminUsersPage = lazy(() => import('@/features/admin/AdminUsersPage'))
 const AdminAmenitiesPage = lazy(() => import('@/features/admin/AdminAmenitiesPage'))
 const TenantsPage = lazy(() => import('@/features/super/TenantsPage'))
 const SuperUsersPage = lazy(() => import('@/features/super/SuperUsersPage'))
+const PlatformDashboardPage = lazy(() => import('@/features/super/PlatformDashboardPage'))
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
 
 function S({ children }: { children: React.ReactNode }) {
   return (
@@ -39,7 +41,7 @@ function HomeRedirect() {
   if (!isAuthenticated) return <Navigate to="/properties" replace />
   if (role === 'GUEST') return <Navigate to="/properties" replace />
   if (role === 'TENANT_ADMIN' || role === 'MANAGER') return <Navigate to="/dashboard" replace />
-  if (role === 'SUPER_ADMIN') return <Navigate to="/super/tenants" replace />
+  if (role === 'SUPER_ADMIN') return <Navigate to="/super/dashboard" replace />
   return <Navigate to="/properties" replace />
 }
 
@@ -105,12 +107,20 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute roles={['SUPER_ADMIN']}><S><AdminAmenitiesPage /></S></ProtectedRoute>,
       },
       {
+        path: 'super/dashboard',
+        element: <ProtectedRoute roles={['SUPER_ADMIN']}><S><PlatformDashboardPage /></S></ProtectedRoute>,
+      },
+      {
         path: 'super/tenants',
         element: <ProtectedRoute roles={['SUPER_ADMIN']}><S><TenantsPage /></S></ProtectedRoute>,
       },
       {
         path: 'super/users',
         element: <ProtectedRoute roles={['SUPER_ADMIN']}><S><SuperUsersPage /></S></ProtectedRoute>,
+      },
+      {
+        path: 'settings',
+        element: <S><SettingsPage /></S>,
       },
     ],
   },

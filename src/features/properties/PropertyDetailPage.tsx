@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Alert } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
+import { formatDate } from '@/lib/utils'
 import { MapPin, Star, Users, Wifi } from 'lucide-react'
 
 export default function PropertyDetailPage() {
@@ -22,6 +23,17 @@ export default function PropertyDetailPage() {
   const [bookingError, setBookingError] = useState('')
   const [bookingLoading, setBookingLoading] = useState(false)
   const today = new Date().toISOString().split('T')[0]
+
+  const { data: reviewsData } = useQuery({
+    queryKey: ['property-reviews', id],
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/properties/{property_id}/reviews', {
+        params: { path: { property_id: id! }, query: { skip: 0, limit: 50 } },
+      })
+      return res.data as { total: number; skip: number; limit: number; data: Array<{ rating: number; comment: string | null; id: string; guest_id: string; booking_id: string; created_at: string; updated_at: string }> } | undefined
+    },
+    enabled: !!id,
+  })
 
   const { data: property, isLoading } = useQuery({
     queryKey: ['property', id],
@@ -49,14 +61,18 @@ export default function PropertyDetailPage() {
       const res = await apiClient.POST('/api/v1/bookings/', { body: { property_id: id!, check_in: checkIn, check_out: checkOut } })
       if (res.error) { setBookingError((res.error as { error: string }).error); return }
       const booking = res.data!
+      // Popup checkout. Backend reconciles the payment async; the booking detail page polls
+      // booking status until it flips to CONFIRMED. Route there on both success and dismiss
+      // (PENDING booking is already created; the poller resolves the final state).
       openRazorpayCheckout({
         keyId: booking.razorpay_key_id,
         orderId: booking.razorpay_order_id,
         amountDecimal: booking.total_amount,
+        description: property?.name,
         userEmail: user?.email,
+        onSuccess: () => navigate(`/bookings/${booking.booking_id}`),
         onDismiss: () => navigate(`/bookings/${booking.booking_id}`),
       })
-      navigate(`/bookings/${booking.booking_id}`)
     } catch { setBookingError('Booking failed') } finally { setBookingLoading(false) }
   }
 
@@ -103,6 +119,41 @@ export default function PropertyDetailPage() {
               </div>
             </div>
           )}
+          {/* Reviews */}
+          <div>
+            <div className="flex items-center gap-3 mb-4">
+              <h3 className="font-semibold text-lg">Reviews</h3>
+              {reviewsData && reviewsData.total > 0 && (
+                <>
+                  <span className="text-sm text-gray-500">({reviewsData.total})</span>
+                  <span className="flex items-center gap-1 text-sm font-medium">
+                    <Star size={14} className="text-yellow-500 fill-yellow-500" />
+                    {(reviewsData.data.reduce((sum, r) => sum + r.rating, 0) / reviewsData.data.length).toFixed(1)}
+                  </span>
+                </>
+              )}
+            </div>
+            {!reviewsData || reviewsData.total === 0 ? (
+              <p className="text-sm text-gray-400">No reviews yet.</p>
+            ) : (
+              <div className="space-y-4">
+                {reviewsData.data.map(review => (
+                  <div key={review.id} className="border border-gray-100 rounded-lg p-4 bg-gray-50">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-1">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <Star key={i} size={14} className={i < review.rating ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300'} />
+                        ))}
+                      </div>
+                      <span className="text-xs text-gray-400">{formatDate(review.created_at)}</span>
+                    </div>
+                    {review.comment && <p className="text-sm text-gray-700 mb-2">{review.comment}</p>}
+                    <p className="text-xs text-gray-400">Guest {review.guest_id.slice(0, 8)}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Booking panel */}

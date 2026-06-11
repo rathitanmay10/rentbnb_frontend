@@ -12,7 +12,7 @@ import { Modal } from '@/components/ui/modal'
 import { Alert } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2, ToggleRight, ToggleLeft } from 'lucide-react'
 
 const schema = z.object({
   email: z.string().email(), username: z.string().min(3),
@@ -37,6 +37,11 @@ export default function AdminUsersPage() {
     mutationFn: (body: FormData) => apiClient.POST('/api/v1/users/', { body: { ...body, role: 'MANAGER' } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setShowModal(false) },
     onError: () => setFormError('Failed to create user'),
+  })
+
+  const toggleMutation = useMutation({
+    mutationFn: (data: { id: string; nextValue: boolean }) => apiClient.PATCH('/api/v1/users/{user_id}', { params: { path: { user_id: data.id } }, body: { is_active: data.nextValue } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
   })
 
   const deleteMutation = useMutation({
@@ -65,7 +70,7 @@ export default function AdminUsersPage() {
                   <TableCell>{u.email}</TableCell>
                   <TableCell><Badge variant={ROLE_VARIANT[u.role] ?? 'default'}>{u.role}</Badge></TableCell>
                   <TableCell><Badge variant={u.is_active ? 'success' : 'destructive'}>{u.is_active ? 'Active' : 'Inactive'}</Badge></TableCell>
-                  <TableCell><Button variant="ghost" size="icon" className="text-red-500" onClick={() => { if (confirm('Delete user?')) deleteMutation.mutate(u.id) }}><Trash2 size={14} /></Button></TableCell>
+                  <TableCell><div className="flex gap-2"><Button variant="ghost" size="icon" title={u.is_active ? 'Deactivate' : 'Activate'} onClick={() => toggleMutation.mutate({ id: u.id, nextValue: !u.is_active })}>{u.is_active ? <ToggleRight size={14} className="text-green-600" /> : <ToggleLeft size={14} className="text-gray-400" />}</Button><Button variant="ghost" size="icon" className="text-red-500" onClick={() => { if (confirm('Delete user?')) deleteMutation.mutate(u.id) }}><Trash2 size={14} /></Button></div></TableCell>
                 </TableRow>
               ))}
             </TableBody>
