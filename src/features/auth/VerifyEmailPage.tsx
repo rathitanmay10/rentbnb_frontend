@@ -14,10 +14,13 @@ export default function VerifyEmailPage() {
 
   useEffect(() => {
     if (!token) { setStatus('error'); setMsg('Missing verification token.'); return }
+    let cancelled = false
     apiClient.POST('/api/v1/auth/verify-email', { body: { token } }).then(res => {
+      if (cancelled) return
       if (res.error) { setStatus('error'); setMsg((res.error as { error: string }).error) }
       else setStatus('success')
-    }).catch(() => { setStatus('error'); setMsg('Verification failed.') })
+    }).catch(() => { if (!cancelled) { setStatus('error'); setMsg('Verification failed.') } })
+    return () => { cancelled = true }
   }, [token])
 
   return (

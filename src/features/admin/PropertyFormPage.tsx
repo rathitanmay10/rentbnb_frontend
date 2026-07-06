@@ -97,6 +97,7 @@ export default function PropertyFormPage() {
           body,
         })
         if (res.error) { setError((res.error as { error: string }).error); return }
+        qc.invalidateQueries({ queryKey: ['property', id] })
       } else {
         const res = await apiClient.POST('/api/v1/properties/', { body })
         if (res.error) { setError((res.error as { error: string }).error); return }
@@ -109,20 +110,24 @@ export default function PropertyFormPage() {
   async function uploadImage(e: React.ChangeEvent<HTMLInputElement>) {
     if (!id || !e.target.files?.[0]) return
     setUploadLoading(true)
+    setError('')
     const formData = new FormData()
     formData.append('file', e.target.files[0])
     try {
-      const storedAuth = localStorage.getItem('rentbnb-auth')
-      const token = storedAuth
-        ? (JSON.parse(storedAuth) as { state?: { access?: string } }).state?.access
-        : ''
-      await fetch(`${apiBase()}/api/v1/properties/${id}/images`, {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
+      // openapi-fetch's defaultBodySerializer passes FormData through untouched;
+      // the generated Body type models multipart as { file: string }, hence the cast.
+      const res = await apiClient.POST('/api/v1/properties/{property_id}/images', {
+        params: { path: { property_id: id } },
+        body: formData as unknown as { file: string },
       })
+      if (res.error) { setError((res.error as { error?: string }).error ?? 'Upload failed'); return }
       qc.invalidateQueries({ queryKey: ['property', id] })
-    } finally { setUploadLoading(false); e.target.value = '' }
+    } catch {
+      setError('Upload failed')
+    } finally {
+      setUploadLoading(false)
+      e.target.value = ''
+    }
   }
 
   async function deleteImage(imageId: string) {

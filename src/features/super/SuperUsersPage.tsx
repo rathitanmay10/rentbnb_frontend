@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { apiClient } from '@/api/client'
+import { apiClient, unwrap } from '@/api/client'
 import { Badge } from '@/components/ui/badge'
 import { Select } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,7 @@ const createSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8, 'Min 8 chars'),
   role: z.enum(['GUEST', 'MANAGER', 'TENANT_ADMIN']),
-  tenant_id: z.string().optional(),
+  tenant_id: z.string().min(1, 'Tenant is required'),
   first_name: z.string().optional(),
   last_name: z.string().optional(),
 })
@@ -40,10 +40,12 @@ export default function SuperUsersPage() {
   const [formError, setFormError] = useState('')
   const qc = useQueryClient()
 
+  // TODO: backend has no ?role= filter on GET /users/; client-filters up to 200 rows. Ask backend to add it for correct pagination.
+  const effectiveLimit = role ? 200 : PAGE_SIZE
   const { data, isLoading } = useQuery({
     queryKey: ['super-users', role, skip],
     queryFn: async () => {
-      const res = await apiClient.GET('/api/v1/users/', { params: { query: { skip, limit: PAGE_SIZE } } })
+      const res = await apiClient.GET('/api/v1/users/', { params: { query: { skip: role ? 0 : skip, limit: effectiveLimit } } })
       return res.data
     },
   })
@@ -64,15 +66,7 @@ export default function SuperUsersPage() {
   })
 
   const createMutation = useMutation({
-    mutationFn: async (form: CreateForm) => {
-      const body = {
-        ...form,
-        tenant_id: form.role === 'SUPER_ADMIN' || !form.tenant_id ? undefined : form.tenant_id,
-      }
-      const res = await apiClient.POST('/api/v1/users/', { body })
-      if (res.error) throw new Error((res.error as { error?: string }).error ?? 'Failed')
-      return res.data
-    },
+    mutationFn: async (form: CreateForm) => unwrap(await apiClient.POST('/api/v1/users/', { body: form })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['super-users'] })
       setShowModal(false)
@@ -83,18 +77,18 @@ export default function SuperUsersPage() {
   })
 
   const toggleMutation = useMutation({
-    mutationFn: async (id: string, next: boolean) => {
-      const res = await apiClient.PATCH('/api/v1/users/{user_id}', { params: { path: { user_id: id } }, body: { is_active: next } })
-      if (res.error) throw new Error((res.error as { error?: string }).error ?? 'Failed')
-      return res.data
-    },
+    mutationFn: async ({ id, nextValue }: { id: string; nextValue: boolean }) =>
+      unwrap(await apiClient.PATCH('/api/v1/users/{user_id}', { params: { path: { user_id: id } }, body: { is_active: nextValue } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['super-users'] })
     },
     onError: (e: Error) => console.error('Toggle error:', e.message),
   })
 
-  const users = data?.data ?? []
+  const users = useMemo(() => {
+    const all = data?.data ?? []
+    return role ? all.filter(u => u.role === role) : all
+  }, [data, role])
   const total = data?.total ?? 0
 
   return (
@@ -183,7 +177,7 @@ export default function SuperUsersPage() {
                         variant="ghost"
                         size="icon"
                         title={u.is_active ? 'Deactivate' : 'Activate'}
-                        onClick={() => toggleMutation.mutate(u.id, !u.is_active)}
+                        onClick={() => toggleMutation.mutate({ id: u.id, nextValue: !u.is_active })}
                         disabled={toggleMutation.isPending}
                       >
                         {u.is_active ? (
@@ -198,7 +192,7 @@ export default function SuperUsersPage() {
               </TableBody>
             </Table>
           </div>
-          {total > PAGE_SIZE && (
+          {!role && total > PAGE_SIZE && (
             <div className="flex items-center justify-center gap-4">
               <Button variant="outline" size="sm" disabled={skip === 0} onClick={() => setSkip(Math.max(0, skip - PAGE_SIZE))}>Previous</Button>
               <span className="text-sm text-gray-500">{Math.floor(skip / PAGE_SIZE) + 1} / {Math.ceil(total / PAGE_SIZE)}</span>

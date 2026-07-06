@@ -3,7 +3,17 @@ import type { paths } from './generated'
 import { useAuthStore } from '@/store/auth'
 import { apiBase } from '@/lib/utils'
 
-let isRefreshing = false
+let refreshPromise: Promise<{ access: string; refresh: string }> | null = null
+
+async function doRefresh(refresh: string): Promise<{ access: string; refresh: string }> {
+  const res = await fetch(`${apiBase()}/api/v1/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh }),
+  })
+  if (!res.ok) throw new Error('refresh_failed')
+  return res.json() as Promise<{ access: string; refresh: string }>
+}
 
 const authMiddleware: Middleware = {
   async onRequest({ request }) {
@@ -19,22 +29,18 @@ const authMiddleware: Middleware = {
     return request
   },
   async onResponse({ response, request }) {
-    if (response.status === 401 && !isRefreshing) {
+    if (response.status === 401) {
       const { refresh, setTokens, clearAuth } = useAuthStore.getState()
       if (!refresh) {
         clearAuth()
         window.location.href = '/login'
         return response
       }
-      isRefreshing = true
       try {
-        const res = await fetch(`${apiBase()}/api/v1/auth/refresh`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh }),
+        refreshPromise ??= doRefresh(refresh).finally(() => {
+          refreshPromise = null
         })
-        if (!res.ok) throw new Error('refresh_failed')
-        const tokens = (await res.json()) as { access: string; refresh: string }
+        const tokens = await refreshPromise
         setTokens(tokens.access, tokens.refresh)
         return fetch(
           new Request(request, {
@@ -47,8 +53,7 @@ const authMiddleware: Middleware = {
       } catch {
         clearAuth()
         window.location.href = '/login'
-      } finally {
-        isRefreshing = false
+        return response
       }
     }
     return response
@@ -57,3 +62,12 @@ const authMiddleware: Middleware = {
 
 export const apiClient = createClient<paths>({ baseUrl: apiBase() })
 apiClient.use(authMiddleware)
+
+export class ApiError extends Error {}
+
+export function unwrap<T>(res: { data?: T; error?: unknown }): T {
+  if (res.error !== undefined) {
+    throw new ApiError((res.error as { error?: string })?.error ?? 'Request failed')
+  }
+  return res.data as T
+}

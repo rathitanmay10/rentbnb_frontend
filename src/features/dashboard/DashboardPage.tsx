@@ -3,24 +3,29 @@ import { apiClient } from '@/api/client'
 import { formatCurrency } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Alert } from '@/components/ui/alert'
 import { Building2, Calendar, CheckCircle, Users, DollarSign } from 'lucide-react'
 
 export default function DashboardPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['dashboard'],
     queryFn: async () => {
-      const res = await apiClient.GET('/api/v1/dashboard/tenant' as never)
-      return (res.data ?? {}) as Record<string, unknown>
-    },
-  })
-
-  const { data: propsData } = useQuery({
-    queryKey: ['dashboard-properties-count'],
-    queryFn: async () => {
-      const res = await apiClient.GET('/api/v1/properties/own', { params: { query: { skip: 0, limit: 10 } } })
+      const res = await apiClient.GET('/api/v1/dashboard/tenant')
+      if (res.error) throw new Error('Failed to load dashboard')
       return res.data
     },
   })
+
+  const { data: propsData, isError: isPropsError } = useQuery({
+    queryKey: ['dashboard-properties-count'],
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/v1/properties/own', { params: { query: { skip: 0, limit: 10 } } })
+      if (res.error) throw new Error('Failed to load dashboard')
+      return res.data
+    },
+  })
+
+  const hasError = isError || isPropsError
 
   const stats = [
     { label: 'Total Properties', value: String(propsData?.total ?? '—'), icon: <Building2 className="h-5 w-5 text-blue-600" />, bgColor: 'bg-blue-50' },
@@ -36,6 +41,9 @@ export default function DashboardPage() {
         <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-sm text-gray-500 mt-1">Overview of your properties and bookings</p>
       </div>
+      {hasError && (
+        <Alert variant="destructive" className="mb-4">Failed to load dashboard.</Alert>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {isLoading ? (
           Array.from({ length: 5 }).map((_, i) => (

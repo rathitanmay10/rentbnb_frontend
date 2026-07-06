@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiClient } from '@/api/client'
+import { apiClient, unwrap } from '@/api/client'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,18 +28,21 @@ export default function AdminAmenitiesPage() {
   })
 
   const createMutation = useMutation({
-    mutationFn: (name: string) => apiClient.POST('/api/v1/amenities/', { body: { name } }),
+    mutationFn: async (name: string) => unwrap(await apiClient.POST('/api/v1/amenities/', { body: { name } })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['amenities'] }); setNewName('') },
+    onError: (e: Error) => console.error(e.message),
   })
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) => apiClient.PUT('/api/v1/amenities/{id}', { params: { path: { id } }, body: { name } }),
+    mutationFn: async ({ id, name }: { id: string; name: string }) => unwrap(await apiClient.PUT('/api/v1/amenities/{id}', { params: { path: { id } }, body: { name } })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['amenities'] }); setEditId(null) },
+    onError: (e: Error) => console.error(e.message),
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => apiClient.DELETE('/api/v1/amenities/{id}', { params: { path: { id } } }),
+    mutationFn: async (id: string) => unwrap(await apiClient.DELETE('/api/v1/amenities/{id}', { params: { path: { id } } })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['amenities'] }); setConfirmDeleteId(null) },
+    onError: (e: Error) => console.error(e.message),
   })
 
   const amenities = (data as { data?: { id: string; name: string }[] } | undefined)?.data ?? []

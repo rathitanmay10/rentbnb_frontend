@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -54,6 +54,9 @@ export default function SettingsPage() {
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
 
+  const pwTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (pwTimerRef.current) clearTimeout(pwTimerRef.current) }, [])
+
   // --- Profile form ---
   const profileForm = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
@@ -84,7 +87,7 @@ export default function SettingsPage() {
       })
       if (res.error) { setPwError((res.error as { error: string }).error); return }
       setPwSuccess('Password changed. Please log in again.')
-      setTimeout(() => { clearAuth(); navigate('/login') }, 1500)
+      pwTimerRef.current = setTimeout(() => { clearAuth(); navigate('/login') }, 1500)
     } catch { setPwError('Failed to change password.') } finally { setPwLoading(false) }
   }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { apiClient } from '@/api/client'
+import { apiClient, unwrap } from '@/api/client'
 import { formatCurrency } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -25,11 +25,12 @@ export default function AdminPropertiesPage() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => apiClient.DELETE('/api/v1/properties/{property_id}', { params: { path: { property_id: id } } }),
+    mutationFn: async (id: string) => unwrap(await apiClient.DELETE('/api/v1/properties/{property_id}', { params: { path: { property_id: id } } })),
     onSuccess: () => {
       setConfirmDeleteId(null)
       qc.invalidateQueries({ queryKey: ['admin-properties'] })
     },
+    onError: (e: Error) => console.error(e.message),
   })
 
   const properties = data?.data ?? []

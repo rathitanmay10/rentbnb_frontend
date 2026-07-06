@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { apiClient } from '@/api/client'
+import { apiClient, unwrap } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -38,19 +38,21 @@ export default function AdminUsersPage() {
   })
 
   const createMutation = useMutation({
-    mutationFn: (body: FormData) => apiClient.POST('/api/v1/users/', { body: { ...body, role: 'MANAGER' } }),
+    mutationFn: async (body: FormData) => unwrap(await apiClient.POST('/api/v1/users/', { body: { ...body, role: 'MANAGER' } })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setShowModal(false) },
-    onError: () => setFormError('Failed to create user'),
+    onError: (e: Error) => setFormError(e.message),
   })
 
   const toggleMutation = useMutation({
-    mutationFn: (data: { id: string; nextValue: boolean }) => apiClient.PATCH('/api/v1/users/{user_id}', { params: { path: { user_id: data.id } }, body: { is_active: data.nextValue } }),
+    mutationFn: async (data: { id: string; nextValue: boolean }) => unwrap(await apiClient.PATCH('/api/v1/users/{user_id}', { params: { path: { user_id: data.id } }, body: { is_active: data.nextValue } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
+    onError: (e: Error) => console.error(e.message),
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => apiClient.DELETE('/api/v1/users/{user_id}', { params: { path: { user_id: id } } }),
+    mutationFn: async (id: string) => unwrap(await apiClient.DELETE('/api/v1/users/{user_id}', { params: { path: { user_id: id } } })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setConfirmDeleteId(null) },
+    onError: (e: Error) => console.error(e.message),
   })
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) })

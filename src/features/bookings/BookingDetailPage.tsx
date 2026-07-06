@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiClient } from '@/api/client'
+import { apiClient, unwrap } from '@/api/client'
 import { useAuth } from '@/hooks/useAuth'
 import { useBookingChat, type ChatMessage } from '@/hooks/useBookingChat'
 import { formatCurrency, formatDate } from '@/lib/utils'
@@ -146,12 +146,21 @@ export default function BookingDetailPage() {
   }, [paymentData, id, qc])
 
   const cancelMutation = useMutation({
-    mutationFn: () => apiClient.POST('/api/v1/bookings/{booking_id}/cancel', { params: { path: { booking_id: id! } } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['booking', id] }),
+    mutationFn: async () => unwrap(await apiClient.POST('/api/v1/bookings/{booking_id}/cancel', { params: { path: { booking_id: id! } } })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['booking', id] })
+      setConfirmCancel(false)
+    },
   })
 
   // Review queries & mutations
-  const propertyId = (booking as { property_id?: string } | undefined)?.property_id ?? ''
+  const propertyId = booking?.property_id ?? ''
+
+  const { data: property } = useQuery({
+    queryKey: ['property', propertyId],
+    queryFn: async () => (await apiClient.GET('/api/v1/properties/{property_id}', { params: { path: { property_id: propertyId } } })).data,
+    enabled: !!propertyId,
+  })
 
   const { data: reviewsData } = useQuery({
     queryKey: ['booking-review', id],
@@ -168,40 +177,44 @@ export default function BookingDetailPage() {
   const myReview = reviews.find(r => r.booking_id === booking?.id)
 
   const createReviewMutation = useMutation({
-    mutationFn: async ({ rating, comment }: { rating: number; comment?: string }) => {
-      const res = await apiClient.POST('/api/v1/bookings/{booking_id}/reviews', {
+    mutationFn: async ({ rating, comment }: { rating: number; comment?: string }) =>
+      unwrap(await apiClient.POST('/api/v1/bookings/{booking_id}/reviews', {
         params: { path: { booking_id: id! } },
         body: { rating, comment },
-      })
-      if (res.error) { setReviewError((res.error as { error: string }).error); return }
+      })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['booking-review', id] })
       setReviewError('')
       setWriteRating(5)
       setWriteComment('')
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['booking-review', id] }),
+    onError: (e: Error) => setReviewError(e.message),
   })
 
   const editReviewMutation = useMutation({
-    mutationFn: async ({ reviewId, rating, comment }: { reviewId: string; rating: number; comment?: string }) => {
-      const res = await apiClient.PATCH('/api/v1/reviews/{review_id}', {
+    mutationFn: async ({ reviewId, rating, comment }: { reviewId: string; rating: number; comment?: string }) =>
+      unwrap(await apiClient.PATCH('/api/v1/reviews/{review_id}', {
         params: { path: { review_id: reviewId } },
         body: { rating, comment },
-      })
-      if (res.error) { setReviewError((res.error as { error: string }).error); return }
+      })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['booking-review', id] })
       setReviewError('')
       setEditOpen(false)
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['booking-review', id] }),
+    onError: (e: Error) => setReviewError(e.message),
   })
 
   const deleteReviewMutation = useMutation({
-    mutationFn: async (reviewId: string) => {
-      const res = await apiClient.DELETE('/api/v1/reviews/{review_id}', {
+    mutationFn: async (reviewId: string) =>
+      unwrap(await apiClient.DELETE('/api/v1/reviews/{review_id}', {
         params: { path: { review_id: reviewId } },
-      })
-      if (res.error) { setReviewError((res.error as { error: string }).error) }
+      })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['booking-review', id] })
+      setConfirmDeleteReview(false)
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['booking-review', id] }),
+    onError: (e: Error) => setReviewError(e.message),
   })
 
   function openEdit() {
@@ -258,7 +271,6 @@ export default function BookingDetailPage() {
   if (!booking) return <div className="text-center py-20 text-gray-500">Booking not found</div>
 
   const status = booking.status as BookingStatus
-  const property = (booking as { property?: { title?: string; city?: string } }).property
 
   return (
     <div className="p-8 space-y-6">
@@ -275,7 +287,7 @@ export default function BookingDetailPage() {
         confirmLabel="Yes, cancel"
         cancelLabel="Keep booking"
         loading={cancelMutation.isPending}
-        onConfirm={() => { cancelMutation.mutate(); setConfirmCancel(false) }}
+        onConfirm={() => cancelMutation.mutate()}
         onCancel={() => setConfirmCancel(false)}
       />
 
@@ -360,7 +372,7 @@ export default function BookingDetailPage() {
                     description="This will permanently remove your review for this stay."
                     confirmLabel="Delete"
                     loading={deleteReviewMutation.isPending}
-                    onConfirm={() => { deleteReviewMutation.mutate(myReview.id); setConfirmDeleteReview(false) }}
+                    onConfirm={() => deleteReviewMutation.mutate(myReview.id)}
                     onCancel={() => setConfirmDeleteReview(false)}
                   />
 
