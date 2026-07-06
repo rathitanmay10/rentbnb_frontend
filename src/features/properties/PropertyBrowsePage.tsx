@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Alert } from '@/components/ui/alert'
 import { Home, MapPin, Star, Users } from 'lucide-react'
 
 const LIMIT = 12
@@ -28,7 +29,7 @@ export default function PropertyBrowsePage() {
     setParams(next)
   }
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['properties', { skip, category, city, minPrice, maxPrice, guests }],
     queryFn: async () => {
       const res = await apiClient.GET('/api/v1/properties/', {
@@ -44,6 +45,7 @@ export default function PropertyBrowsePage() {
           },
         },
       })
+      if (res.error) throw new Error('Failed to load properties')
       return res.data
     },
   })
@@ -91,7 +93,11 @@ export default function PropertyBrowsePage() {
         </div>
       )}
 
-      {!isLoading && properties.length === 0 && (
+      {!isLoading && isError && (
+        <Alert variant="destructive">Failed to load properties.</Alert>
+      )}
+
+      {!isLoading && !isError && properties.length === 0 && (
         <EmptyState
           icon={Home}
           title="No properties found"
@@ -99,7 +105,7 @@ export default function PropertyBrowsePage() {
         />
       )}
 
-      {!isLoading && properties.length > 0 && (
+      {!isLoading && !isError && properties.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {properties.map(p => (
             <Link key={p.id} to={`/properties/${p.id}`} className="group">

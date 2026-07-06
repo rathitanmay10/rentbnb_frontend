@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -31,6 +31,7 @@ export default function LoginPage() {
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
   const { setTokens, setUser, setTenantId } = useAuthStore()
   const navigate = useNavigate()
+  const location = useLocation()
 
   // When Super Admin checkbox toggled, clear/restore tenantId so middleware skips/adds the header
   function handleSuperAdminToggle(checked: boolean) {
@@ -48,9 +49,11 @@ export default function LoginPage() {
     if (data) {
       setUser(data as User)
       const role = (data as User).role
+      const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname
+      if (from) return navigate(from, { replace: true })
       if (role === 'GUEST') navigate('/properties')
       else if (role === 'TENANT_ADMIN' || role === 'MANAGER') navigate('/dashboard')
-      else navigate('/super/tenants')
+      else navigate('/super/dashboard')
     }
   }
 

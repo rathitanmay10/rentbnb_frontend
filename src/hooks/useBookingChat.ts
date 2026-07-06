@@ -18,22 +18,38 @@ export function useBookingChat(bookingId: string) {
   const [error, setError] = useState<string | null>(null)
 
   const baseWs = apiBase().replace(/^http/, 'ws')
+  const attemptRef = useRef(0)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     if (!access || !bookingId) return
-    const ws = new WebSocket(`${baseWs}/ws/bookings/${bookingId}?token=${access}`)
-    wsRef.current = ws
-    ws.onopen = () => { setConnected(true); setError(null) }
-    ws.onclose = () => setConnected(false)
-    ws.onerror = () => setError('Connection failed')
-    ws.onmessage = (e: MessageEvent<string>) => {
-      try {
-        const data = JSON.parse(e.data) as { error?: string; message?: ChatMessage }
-        if (data.error) { setError(data.error); return }
-        if (data.message) setMessages((prev) => [...prev, data.message!])
-      } catch { /* ignore */ }
+    let cancelled = false
+    function connect() {
+      const ws = new WebSocket(`${baseWs}/ws/bookings/${bookingId}?token=${access}`)
+      wsRef.current = ws
+      ws.onopen = () => { attemptRef.current = 0; setConnected(true); setError(null) }
+      ws.onclose = () => {
+        setConnected(false)
+        if (cancelled) return
+        const attempt = attemptRef.current++
+        if (attempt >= 5) { setError('Connection lost. Refresh the page to reconnect.'); return }
+        timerRef.current = setTimeout(connect, Math.min(1000 * 2 ** attempt, 15000))
+      }
+      ws.onerror = () => setError('Connection failed')
+      ws.onmessage = (e: MessageEvent<string>) => {
+        try {
+          const data = JSON.parse(e.data) as { error?: string; message?: ChatMessage }
+          if (data.error) { setError(data.error); return }
+          if (data.message) setMessages((prev) => [...prev, data.message!])
+        } catch { /* ignore */ }
+      }
     }
-    return () => { ws.close() }
+    connect()
+    return () => {
+      cancelled = true
+      if (timerRef.current) clearTimeout(timerRef.current)
+      wsRef.current?.close()
+    }
   }, [bookingId, access, baseWs])
 
   const send = useCallback((text: string) => {

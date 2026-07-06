@@ -9,9 +9,9 @@ export function PublicLayout() {
   const navigate = useNavigate()
 
   const handleLogout = async () => {
-    try {
-      await apiClient.POST('/api/v1/auth/logout', { body: { refresh } })
-    } catch {}
+    if (refresh) {
+      await apiClient.POST('/api/v1/auth/logout', { body: { refresh } }).catch(() => {})
+    }
     clearAuth()
     navigate('/login')
   }

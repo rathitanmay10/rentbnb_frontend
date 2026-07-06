@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiClient } from '@/api/client'
+import { apiClient, unwrap } from '@/api/client'
 import { formatDate } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,19 +29,22 @@ export default function TenantsPage() {
   })
 
   const createMutation = useMutation({
-    mutationFn: (n: string) => apiClient.POST('/api/v1/tenants/', { body: { name: n } }),
+    mutationFn: async (n: string) => unwrap(await apiClient.POST('/api/v1/tenants/', { body: { name: n } })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tenants'] }); setShowModal(false); setName('') },
+    onError: (e: Error) => console.error(e.message),
   })
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) =>
-      apiClient.PATCH('/api/v1/tenants/{tenant_id}', { params: { path: { tenant_id: id } }, body: { status: status as 'ACTIVE' | 'INACTIVE' } }),
+    mutationFn: async ({ id, status }: { id: string; status: string }) =>
+      unwrap(await apiClient.PATCH('/api/v1/tenants/{tenant_id}', { params: { path: { tenant_id: id } }, body: { status: status as 'ACTIVE' | 'INACTIVE' } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['tenants'] }),
+    onError: (e: Error) => console.error(e.message),
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => apiClient.DELETE('/api/v1/tenants/{tenant_id}', { params: { path: { tenant_id: id } } }),
+    mutationFn: async (id: string) => unwrap(await apiClient.DELETE('/api/v1/tenants/{tenant_id}', { params: { path: { tenant_id: id } } })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tenants'] }); setConfirmDeleteId(null) },
+    onError: (e: Error) => console.error(e.message),
   })
 
   const tenants = data?.data ?? []

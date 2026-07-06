@@ -25,7 +25,7 @@ export function openRazorpayCheckout(opts: {
 }): void {
   const rzp = new window.Razorpay({
     key: opts.keyId,
-    amount: Math.round(parseFloat(opts.amountDecimal) * 100), // paise
+    amount: Math.round(Number(Number(opts.amountDecimal).toFixed(2)) * 100), // paise
     currency: 'INR',
     order_id: opts.orderId,
     name: opts.name ?? 'RentBnB',

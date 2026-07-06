@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiClient } from '@/api/client'
+import { useQuery, useMutation, useQueryClient, useQueries } from '@tanstack/react-query'
+import { apiClient, unwrap } from '@/api/client'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -32,11 +32,20 @@ export default function MyBookingsPage() {
   })
 
   const cancelMutation = useMutation({
-    mutationFn: (id: string) => apiClient.POST('/api/v1/bookings/{booking_id}/cancel', { params: { path: { booking_id: id } } }),
+    mutationFn: async (id: string) => unwrap(await apiClient.POST('/api/v1/bookings/{booking_id}/cancel', { params: { path: { booking_id: id } } })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['my-bookings'] }); setConfirmId(null) },
   })
 
   const bookings = data?.data ?? []
+
+  const propertyIds = [...new Set(bookings.map(b => b.property_id))]
+  const propertyResults = useQueries({
+    queries: propertyIds.map(pid => ({
+      queryKey: ['property', pid],
+      queryFn: async () => (await apiClient.GET('/api/v1/properties/{property_id}', { params: { path: { property_id: pid } } })).data,
+    })),
+  })
+  const propertyMap = new Map(propertyIds.map((pid, i) => [pid, propertyResults[i].data]))
 
   return (
     <div className="p-8 space-y-6">
@@ -79,9 +88,7 @@ export default function MyBookingsPage() {
           title="No bookings yet"
           description="You haven't made any reservations. Start by browsing available properties."
           action={
-            <Button asChild variant="default" size="sm">
-              <Link to="/properties">Browse properties</Link>
-            </Button>
+            <Link to="/properties" className={buttonVariants({ size: 'sm' })}>Browse properties</Link>
           }
         />
       )}
@@ -94,12 +101,12 @@ export default function MyBookingsPage() {
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="font-semibold text-gray-900">
-                      {(b as { property?: { title?: string } }).property?.title ?? `Booking ${b.id.slice(0, 8)}`}
+                      {propertyMap.get(b.property_id)?.name ?? `Booking ${b.id.slice(0, 8)}`}
                     </h3>
                     <div className="flex items-center gap-4 mt-1 text-sm text-gray-500">
                       <span className="flex items-center gap-1"><Calendar size={12} />{formatDate(b.check_in)} → {formatDate(b.check_out)}</span>
-                      {(b as { property?: { city?: string } }).property?.city && (
-                        <span className="flex items-center gap-1"><MapPin size={12} />{(b as { property?: { city?: string } }).property!.city}</span>
+                      {propertyMap.get(b.property_id)?.city && (
+                        <span className="flex items-center gap-1"><MapPin size={12} />{propertyMap.get(b.property_id)?.city}</span>
                       )}
                     </div>
                   </div>

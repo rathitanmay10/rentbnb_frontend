@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiClient } from '@/api/client'
+import { useQuery, useMutation, useQueryClient, useQueries } from '@tanstack/react-query'
+import { apiClient, unwrap } from '@/api/client'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Select } from '@/components/ui/select'
@@ -34,11 +34,20 @@ export default function AdminBookingsPage() {
   })
 
   const cancelMutation = useMutation({
-    mutationFn: (id: string) => apiClient.POST('/api/v1/bookings/{booking_id}/cancel', { params: { path: { booking_id: id } } }),
+    mutationFn: async (id: string) => unwrap(await apiClient.POST('/api/v1/bookings/{booking_id}/cancel', { params: { path: { booking_id: id } } })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-bookings'] }); setConfirmId(null) },
   })
 
   const bookings = data?.data ?? []
+
+  const propertyIds = [...new Set(bookings.map(b => b.property_id))]
+  const propertyResults = useQueries({
+    queries: propertyIds.map(pid => ({
+      queryKey: ['property', pid],
+      queryFn: async () => (await apiClient.GET('/api/v1/properties/{property_id}', { params: { path: { property_id: pid } } })).data,
+    })),
+  })
+  const propertyMap = new Map(propertyIds.map((pid, i) => [pid, propertyResults[i].data]))
 
   return (
     <div className="p-8">
@@ -93,7 +102,7 @@ export default function AdminBookingsPage() {
             ) : (
               bookings.map(b => (
                 <TableRow key={b.id} className="hover:bg-gray-50 transition-colors">
-                  <TableCell className="font-medium">{(b as { property?: { title?: string } }).property?.title ?? b.property_id.slice(0, 8)}</TableCell>
+                  <TableCell className="font-medium">{propertyMap.get(b.property_id)?.name ?? b.property_id.slice(0, 8)}</TableCell>
                   <TableCell>{formatDate(b.check_in)}</TableCell>
                   <TableCell>{formatDate(b.check_out)}</TableCell>
                   <TableCell><Badge variant={STATUS_VARIANT[b.status as BookingStatus]}>{b.status}</Badge></TableCell>

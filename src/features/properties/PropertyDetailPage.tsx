@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { format } from 'date-fns'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
@@ -20,10 +21,11 @@ export default function PropertyDetailPage() {
   const [checkIn, setCheckIn] = useState('')
   const [checkOut, setCheckOut] = useState('')
   const [availability, setAvailability] = useState<boolean | null>(null)
+  const [availError, setAvailError] = useState('')
   const [checkingAvail, setCheckingAvail] = useState(false)
   const [bookingError, setBookingError] = useState('')
   const [bookingLoading, setBookingLoading] = useState(false)
-  const today = new Date().toISOString().split('T')[0]
+  const today = format(new Date(), 'yyyy-MM-dd')
 
   const { data: reviewsData } = useQuery({
     queryKey: ['property-reviews', id],
@@ -47,11 +49,14 @@ export default function PropertyDetailPage() {
 
   async function checkAvailability() {
     if (!checkIn || !checkOut) return
+    setAvailError('')
+    setAvailability(null)
     setCheckingAvail(true)
     const res = await apiClient.GET('/api/v1/properties/{property_id}/check_availability', {
       params: { path: { property_id: id! }, query: { check_in: checkIn, check_out: checkOut } },
     })
-    setAvailability((res.data as { available: boolean } | undefined)?.available ?? false)
+    if (res.error) setAvailError((res.error as { error?: string }).error ?? 'Could not check availability')
+    else setAvailability((res.data as { available: boolean } | undefined)?.available ?? false)
     setCheckingAvail(false)
   }
 
@@ -78,7 +83,7 @@ export default function PropertyDetailPage() {
   }
 
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0
-  const total = nights > 0 && property ? parseFloat(property.price_per_night) * nights : 0
+  const total = nights > 0 && property ? Math.round(parseFloat(property.price_per_night) * nights * 100) / 100 : 0
 
   if (isLoading) return (
     <div className="max-w-6xl mx-auto px-6 py-8 space-y-6">
@@ -203,8 +208,14 @@ export default function PropertyDetailPage() {
             <Button variant="outline" size="sm" className="w-full" onClick={checkAvailability} disabled={!checkIn || !checkOut || checkingAvail}>
               {checkingAvail ? <Spinner className="mx-auto" /> : 'Check availability'}
             </Button>
-            {availability === true && <Alert variant="success">Available for these dates ✓</Alert>}
-            {availability === false && <Alert variant="destructive">Not available for these dates</Alert>}
+            {availError ? (
+              <Alert variant="destructive">{availError}</Alert>
+            ) : (
+              <>
+                {availability === true && <Alert variant="success">Available for these dates ✓</Alert>}
+                {availability === false && <Alert variant="destructive">Not available for these dates</Alert>}
+              </>
+            )}
             {nights > 0 && (
               <div className="text-sm space-y-1 border-t pt-3">
                 <div className="flex justify-between"><span>{nights} nights</span><span>{formatCurrency(total)}</span></div>
